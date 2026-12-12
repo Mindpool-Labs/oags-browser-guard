@@ -1,0 +1,14 @@
+[package]
+name = "oags-browser-transport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Engine-neutral browser transport adapters for oags-browser-guard"
+
+[dependencies]
+oags-browser-core = { path = "../oags-browser-core" }
+
+[lints]
+workspace = true

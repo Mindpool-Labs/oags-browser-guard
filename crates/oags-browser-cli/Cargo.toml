@@ -1,0 +1,19 @@
+[package]
+name = "oags-browser-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Standalone CLI, MCP stdio server, and egress proxy for oags-browser-guard"
+
+[[bin]]
+name = "oags-browser-guard"
+path = "src/main.rs"
+
+[dependencies]
+oags-browser-core = { path = "../oags-browser-core" }
+oags-browser-transport = { path = "../oags-browser-transport" }
+
+[lints]
+workspace = true

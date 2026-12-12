@@ -1,0 +1,11 @@
+[package]
+name = "oags-browser-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Sans-IO OAGS Browser Governance Profile (oags-browser-v1) core library"
+
+[lints]
+workspace = true

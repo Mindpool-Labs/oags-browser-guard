@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/oags-browser-core",
+    "crates/oags-browser-transport",
+    "crates/oags-browser-cli",
+]
+
+[workspace.package]
+version = "0.1.0-dev"
+edition = "2021"
+rust-version = "1.82"
+license = "Apache-2.0"
+repository = "https://github.com/Mindpool-Labs/oags-browser-guard"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "deny"
