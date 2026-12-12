@@ -39,3 +39,44 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod conformance;
+
+pub mod wire;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoreError {
+    InputAmbiguous,
+    InvalidSignature,
+    InvalidGrant,
+    InvalidApproval,
+    Expired,
+    Replay,
+    InvalidLedger,
+    InvalidUrl,
+    BudgetExceeded,
+    LedgerFull,
+}
+impl std::fmt::Display for CoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InputAmbiguous => f.write_str("INPUT_AMBIGUOUS"),
+            _ => write!(f, "{self:?}"),
+        }
+    }
+}
+impl std::error::Error for CoreError {}
+pub type Result<T> = std::result::Result<T, CoreError>;
+impl From<serde_json::Error> for CoreError {
+    fn from(_: serde_json::Error) -> Self {
+        Self::InputAmbiguous
+    }
+}
+pub mod approval;
+pub mod dom_sanitizer;
+pub mod grant;
+pub mod method_gate;
+pub mod receipt;
+pub mod tools;
+pub mod url_guard;

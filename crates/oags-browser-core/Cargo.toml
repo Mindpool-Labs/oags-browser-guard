@@ -9,3 +9,13 @@ description = "Sans-IO OAGS Browser Governance Profile (oags-browser-v1) core li
 
 [lints]
 workspace = true
+
+[dependencies]
+base64 = "0.22"
+ed25519-dalek = { version = "2.2", default-features = false, features = ["alloc", "zeroize"] }
+ipnet = "2"
+percent-encoding = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+url = "2"
