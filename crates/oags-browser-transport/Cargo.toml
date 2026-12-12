@@ -8,7 +8,14 @@ repository.workspace = true
 description = "Engine-neutral browser transport adapters for oags-browser-guard"
 
 [dependencies]
+serde_json = "1"
+tempfile = "3"
+nix = { version = "0.30", features = ["user", "fs"] }
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 oags-browser-core = { path = "../oags-browser-core" }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+ed25519-dalek = "2"

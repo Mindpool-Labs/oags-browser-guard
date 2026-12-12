@@ -26,3 +26,7 @@ mod tests {
         assert_eq!(PROFILE_VERSION, "oags-browser-v1");
     }
 }
+
+pub mod cdp_pipe;
+pub mod transport;
+pub use transport::*;
