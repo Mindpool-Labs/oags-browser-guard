@@ -12,6 +12,11 @@ pub struct Limits {
     pub max_output_bytes: usize,
 }
 impl Limits {
+    /// Apply the authenticated snapshot budget without raising the default cap.
+    pub fn from_grant(grant: &crate::grant::VerifiedGrant) -> Self {
+        Self::default().with_snapshot_limit(grant.policy().max_snapshot_bytes)
+    }
+
     pub fn with_snapshot_limit(mut self, max_snapshot_bytes: u64) -> Self {
         self.max_output_bytes = self
             .max_output_bytes

@@ -78,7 +78,69 @@ pub fn parse(input: &str) -> Result<Value> {
     Ok(serde_json::from_str::<Strict<false>>(input)?.0)
 }
 pub(crate) fn parse_body_json(input: &str) -> Result<Value> {
-    Ok(serde_json::from_str::<Strict<true>>(input)?.0)
+    let parsed = serde_json::from_str::<Strict<true>>(input)?.0;
+    // The visitor sees rounded floats. Revisit the validated tokens, skipping
+    // strings (including escaped quotes), while the source is still available.
+    let mut bytes = input.bytes().enumerate().peekable();
+    while let Some((start, byte)) = bytes.next() {
+        match byte {
+            b'"' => {
+                while let Some((_, c)) = bytes.next() {
+                    match c {
+                        b'\\' => {
+                            bytes.next();
+                        }
+                        b'"' => break,
+                        _ => {}
+                    }
+                }
+            }
+            b'-' | b'0'..=b'9' => {
+                while bytes
+                    .next_if(|(_, c)| matches!(c, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-'))
+                    .is_some()
+                {}
+                let end = bytes.peek().map_or(input.len(), |&(i, _)| i);
+                let token = &input[start..end];
+                if token.contains(['.', 'e', 'E']) {
+                    let n: serde_json::Number = serde_json::from_str(token)?;
+                    let value = n.as_f64().ok_or(InputAmbiguous)?;
+                    // A binary64 denominator divides 2^1074. This precision
+                    // gives the exact decimal expansion, even for subnormals.
+                    let source = decimal(token)?;
+                    if source != decimal(&format!("{value:.1074}"))?
+                        || source != decimal(&n.to_string())?
+                    {
+                        return Err(InputAmbiguous);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(parsed)
+}
+
+// Compare decimal magnitudes as significant digits and a power of ten.
+// The JSON parser preserves the sign, including for negative zero.
+fn decimal(token: &str) -> Result<(String, i32)> {
+    let (mantissa, exp) = token
+        .trim_start_matches('-')
+        .split_once(['e', 'E'])
+        .unwrap_or((token.trim_start_matches('-'), "0"));
+    let digits = mantissa.replace('.', "");
+    let significant = digits.trim_start_matches('0');
+    if significant.is_empty() {
+        return Ok((String::new(), 0));
+    }
+    let trimmed = significant.trim_end_matches('0');
+    let fraction = mantissa.split_once('.').map_or(0, |(_, f)| f.len());
+    let power = exp
+        .parse::<i32>()
+        .map_err(|_| InputAmbiguous)?
+        .checked_add((significant.len() - trimmed.len()) as i32 - fraction as i32)
+        .ok_or(InputAmbiguous)?;
+    Ok((trimmed.to_owned(), power))
 }
 pub fn canonical(v: &Value) -> Result<Vec<u8>> {
     fn emit(v: &Value, out: &mut Vec<u8>, depth: usize) -> Result<()> {
@@ -110,7 +172,7 @@ pub fn canonical(v: &Value) -> Result<Vec<u8>> {
                 }
                 out.push(b']');
             }
-            Value::Number(n) if !n.as_i64().is_some_and(|i| i.unsigned_abs() <= MAX) => {
+            Value::Number(n) if n.as_i64().is_none_or(|i| i.unsigned_abs() > MAX) => {
                 return Err(InputAmbiguous)
             }
             _ => serde_json::to_writer(out, v)?,

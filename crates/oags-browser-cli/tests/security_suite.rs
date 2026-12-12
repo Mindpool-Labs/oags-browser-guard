@@ -404,9 +404,8 @@ fn matching_digest_cannot_pin_a_script() {
 #[test]
 #[ignore = "requires OAGS_TEST_CHROMIUM_BIN and a sandbox-capable Chromium installation"]
 fn chromium_pipe_blocks_wss_constructor() {
-    let Some(bin) = std::env::var_os("OAGS_TEST_CHROMIUM_BIN") else {
-        return;
-    };
+    let bin = std::env::var_os("OAGS_TEST_CHROMIUM_BIN")
+        .expect("set OAGS_TEST_CHROMIUM_BIN to a sandbox-capable Chromium executable");
     let output = Command::new(env!("CARGO_BIN_EXE_oags-browser-guard"))
         .args(["doctor", "--chromium-bin"])
         .arg(bin)

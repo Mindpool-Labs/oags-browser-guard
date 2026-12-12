@@ -12,9 +12,16 @@ Modern browsers expose automation interfaces (Chrome DevTools Protocol, W3C WebD
 
 `oags-browser-guard` implements the **OAGS Browser Governance Profile (`oags-browser-v1`)** in pure Rust (`#![forbid(unsafe_code)]`) without forking Chromium, Blink, V8, Gecko, or WebKit.
 
+## Protocol and compatibility
+
+Read the [v1 protocol and guard architecture](spec/oags-browser-v1.md) for
+the trust model, request checks and ledger verification rules. The
+[wire compatibility policy](spec/wire-compatibility.md) lists the frozen
+schemas and the checks for independent implementations.
+
 ## Explicit Non-Goals
 
-- **No browser fork:** Always consumes unmodified, digest-pinned upstream browser binaries.
+- **No browser fork:** The guard uses unmodified upstream binaries. Supply `--chromium-sha256` to pin the launcher executable.
 - **No human workforce browser:** Employee tab DLP, bookmark sync, and human browsing UX are out of scope.
 - **No replacement for local execution authority:** Enforces locally verified OAGS grants and issuer-signed approvals and emits hash-chained Ed25519 receipts; policy authority and human approval UX remain in the caller's OAGS runtime.
 

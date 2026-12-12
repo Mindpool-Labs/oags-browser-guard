@@ -574,8 +574,13 @@ impl Driver {
             if expected {
                 self.navigation = None;
                 self.redirect = Some(id.into());
-                check_navigation(url, &self.session.origins, &self.session.prefixes)
+                let target = check_navigation(url, &self.session.origins, &self.session.prefixes)
                     .map_err(|_| UrlDenied)?;
+                // An error page can commit after Page.navigate was sent. As on
+                // the first navigation, use the checked target for a read only.
+                if !mutation && self.origin.is_none() {
+                    self.origin = Some(target);
+                }
             }
             let origin = if expected {
                 self.origin.as_ref()

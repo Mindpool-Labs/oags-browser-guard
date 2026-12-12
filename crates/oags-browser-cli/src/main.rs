@@ -136,10 +136,14 @@ async fn run(command: Command) -> Result<()> {
             let (port, password, proxy) = egress_proxy::start(policy).await?;
             let (child, reader, writer) =
                 supervisor::launch(&b.chromium_bin, b.chromium_sha256.as_deref(), port)?;
-            let mut browser =
-                CdpPipe::start(reader, writer, session, supervisor::config(port, password))
-                    .await
-                    .map_err(|_| "START")?;
+            let mut browser = CdpPipe::start(
+                reader,
+                writer,
+                session,
+                supervisor::config(port, child.profile_path(), password),
+            )
+            .await
+            .map_err(|_| "START")?;
             let termination = browser.terminated();
             let result = tokio::select! {_=termination=>Err("TRANSPORT".into()),r=mcp::serve(&mut browser)=>r,_=tokio::signal::ctrl_c()=>Ok(()),_=term.recv()=>Ok(()),_=hup.recv()=>Ok(())};
             let closed = browser.shutdown().await;

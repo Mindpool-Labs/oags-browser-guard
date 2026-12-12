@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 base64 = "0.22"
-ed25519-dalek = { version = "2.2", default-features = false, features = ["alloc", "zeroize"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "zeroize"] }
 ipnet = "2"
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }

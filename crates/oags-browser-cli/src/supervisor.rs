@@ -49,17 +49,47 @@ fn switch_name(arg: &str) -> Option<&str> {
     arg.trim_start_matches('-').split('=').next()
 }
 pub fn validate(flags: &[&str]) -> Result<()> {
-    if flags.iter().any(|f| {
-        matches!(
-            switch_name(f),
-            Some(
-                "remote-debugging-port"
-                    | "no-sandbox"
-                    | "no-proxy-server"
-                    | "proxy-pac-url"
-                    | "proxy-auto-detect"
+    let mut seen = std::collections::HashSet::new();
+    if flags.iter().enumerate().any(|(i, &arg)| {
+        if i == 0 && Path::new(arg).is_absolute() {
+            return false;
+        }
+        let (key, value) = arg.split_once('=').unwrap_or((arg, ""));
+        if !seen.insert(key) {
+            return true;
+        }
+        if FLAGS.contains(&arg)
+            || matches!(
+                arg,
+                "about:blank"
+                    | "--variations-seed-version"
+                    | "--noerrdialogs"
+                    | "--flag-switches-begin"
+                    | "--flag-switches-end"
             )
-        )
+        {
+            return false;
+        }
+        !match key {
+            "--user-data-dir" => Path::new(value).is_absolute(),
+            "--proxy-server" => value.strip_prefix("http://127.0.0.1:").is_some_and(|port| {
+                port.parse::<u16>()
+                    .is_ok_and(|n| n != 0 && n.to_string() == port)
+            }),
+            "--type" | "--field-trial-handle" => !value.is_empty(),
+            "--enable-features" => matches!(
+                arg,
+                "--enable-features=" | "--enable-features=NetworkService"
+            ),
+            "--disable-features" => {
+                arg == "--disable-features="
+                    || value.split(',').all(|feature| {
+                        matches!(feature, "Translate" | "MediaRouter" | "OptimizationHints")
+                    })
+            }
+            "--variations-seed-version" => arg.contains('='),
+            _ => false,
+        }
     }) || !FLAGS.iter().all(|required| {
         let key = switch_name(required);
         flags
@@ -194,8 +224,13 @@ impl Profile {
 }
 pub struct Browser {
     pid: Pid,
-    _profile: Profile,
+    profile: Profile,
     pub digest: String,
+}
+impl Browser {
+    pub fn profile_path(&self) -> &Path {
+        self.profile.path()
+    }
 }
 impl Drop for Browser {
     fn drop(&mut self) {
@@ -259,7 +294,7 @@ pub fn launch(
         Browser {
             pid,
             digest,
-            _profile: profile,
+            profile,
         },
         reader,
         writer,
@@ -279,16 +314,22 @@ use oags_browser_transport::{
     BrowserTransport, Operator, Result as Decision,
 };
 
-pub fn config(port: u16, proxy_password: String) -> LaunchConfig {
+pub fn config(port: u16, profile_dir: &Path, proxy_password: String) -> LaunchConfig {
+    let expected_proxy = format!("--proxy-server=http://127.0.0.1:{port}");
+    let expected_profile = format!("--user-data-dir={}", profile_dir.display());
     LaunchConfig {
         validate: Box::new(move |args| {
-            let expected = format!("--proxy-server=http://127.0.0.1:{port}");
             validate(args).is_ok()
                 && args
                     .iter()
                     .copied()
                     .filter(|arg| switch_name(arg) == Some("proxy-server"))
-                    .eq([expected.as_str()])
+                    .eq([expected_proxy.as_str()])
+                && args
+                    .iter()
+                    .copied()
+                    .filter(|arg| switch_name(arg) == Some("user-data-dir"))
+                    .eq([expected_profile.as_str()])
         }),
         normalize_url: |s| {
             let mut url = url::Url::parse(s).ok()?;
@@ -328,7 +369,7 @@ pub async fn probe(
     password: String,
 ) -> Result<serde_json::Value> {
     let (child, reader, writer) = launch(bin, pin, port)?;
-    let mut config = config(port, password);
+    let mut config = config(port, child.profile_path(), password);
     config.probe_websocket = true;
     let session = Session {
         gate: MethodGate::read_only(ReadOnlyPolicy {
@@ -364,12 +405,38 @@ mod tests {
     use super::*;
     #[test]
     fn actual_arguments_require_one_exact_proxy_and_safe_flags() {
-        let config = config(1234, String::new());
+        let config = config(1234, Path::new("/tmp/profile"), String::new());
         let mut args = FLAGS.to_vec();
         assert!(!(config.validate)(&args));
         args.push("--proxy-server=http://127.0.0.1:1234");
+        assert!(!(config.validate)(&args));
+        args.push("--user-data-dir=/tmp/other");
+        assert!(!(config.validate)(&args));
+        args.pop();
+        args.push("--user-data-dir=/tmp/profile");
         assert!((config.validate)(&args));
+        let mut runtime = vec![
+            "/bin/chromium",
+            "--type=renderer",
+            "--field-trial-handle=1,2",
+            "--enable-features=NetworkService",
+            "--disable-features=Translate,MediaRouter",
+            "--variations-seed-version",
+            "--noerrdialogs",
+            "--flag-switches-begin",
+            "--flag-switches-end",
+            "about:blank",
+        ];
+        runtime.extend_from_slice(&args);
+        assert!((config.validate)(&runtime));
         for bad in [
+            "--unknown-switch",
+            "--enable-features=UnreviewedFeature",
+            "--disable-features=Translate,UnreviewedFeature",
+            "--disable-features=Translate:parameter/value",
+            "--ignore-certificate-errors",
+            "--disable-features-extra=Foo",
+            "https://example.org",
             "--no-sandbox",
             "--proxy-bypass-list=*",
             "-proxy-bypass-list=*",
@@ -385,9 +452,10 @@ mod tests {
             assert!(!(config.validate)(&args));
             args.pop();
         }
-        args.pop();
-        args.push("--proxy-server=http://127.0.0.1:1235");
-        assert!(!(config.validate)(&args));
+        let mut wrong_proxy = FLAGS.to_vec();
+        wrong_proxy.push("--user-data-dir=/tmp/profile");
+        wrong_proxy.push("--proxy-server=http://127.0.0.1:1235");
+        assert!(!(config.validate)(&wrong_proxy));
         assert_eq!(
             (config.normalize_url)("https://EXAMPLE.org:443#frag").as_deref(),
             Some("https://example.org/")

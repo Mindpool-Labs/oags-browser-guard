@@ -136,6 +136,7 @@ fn pause(s: &str, id: &str, kind: &str, method: &str) -> Value {
 }
 fn peer(input: io::PipeReader, mut out: PipeWriter, case: Case, log: Log) {
     let mut described = 0;
+    let mut denied_renderer = false;
     for frame in BufReader::new(input).split(0) {
         let cmd: Value = serde_json::from_slice(&frame.unwrap()).unwrap();
         let s = cmd["sessionId"].as_str().unwrap_or("");
@@ -167,7 +168,17 @@ fn peer(input: io::PipeReader, mut out: PipeWriter, case: Case, log: Log) {
                 send(&mut out, json!({"id":cmd["id"],"error":{"code":-32601}}));
                 continue;
             }
+            "Fetch.failRequest" if cmd["params"]["requestId"] == "renderer" => {
+                denied_renderer = true;
+            }
             "Page.navigate" => {
+                // Deliver the previous denial's error page while the new navigation is in flight.
+                if std::mem::take(&mut denied_renderer) {
+                    send(
+                        &mut out,
+                        json!({"sessionId":"page","method":"Page.frameNavigated","params":{"frame":{"id":"f","url":"chrome-error://chromewebdata/","unreachableUrl":URL}}}),
+                    );
+                }
                 if case == Case::FormFirst {
                     send(
                         &mut out,
@@ -601,10 +612,6 @@ async fn denied_renderer_document_does_not_wedge_later_navigation() {
     })
     .await
     .unwrap();
-    send(
-        peer,
-        json!({"sessionId":"page","method":"Page.frameNavigated","params":{"frame":{"id":"f","url":"chrome-error://chromewebdata/","unreachableUrl":URL}}}),
-    );
     b.execute(navigate()).await.unwrap();
     b.shutdown().await.unwrap();
     let events = log.lock().unwrap();

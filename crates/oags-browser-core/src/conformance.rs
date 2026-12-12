@@ -1067,6 +1067,19 @@ fn opaque_embeds_and_snapshot_budget() {
     );
 }
 #[test]
+fn preview_rejects_lossy_numbers() {
+    for number in ["0.1", "1.00000000000000001", "1e-999", "9007199254740990.5"] {
+        let body = format!(r#"{{"values":["12.3",{number}]}}"#);
+        assert_eq!(
+            body_preview(&headers(), body.as_bytes()),
+            Err(DenyReason::UninspectableRequestBody),
+            "{number}"
+        );
+    }
+    assert!(body_preview(&headers(), br#"["0.1",1.25,-125e-2,0.00]"#).is_ok());
+}
+
+#[test]
 fn preview_limits_and_decimals() {
     let h = headers();
     assert_eq!(
@@ -1111,4 +1124,16 @@ fn writer_rejects_unmatched_terminal_without_advancing() {
         .unwrap();
     chain.append(end.clone()).unwrap();
     assert_eq!(chain.append(end).unwrap_err(), CoreError::InvalidLedger);
+}
+
+#[test]
+fn snapshot_budget_from_verified_grant() {
+    let mut raw = object(GRANT);
+    raw["max_snapshot_bytes"] = json!(256);
+    resign(&mut raw, 1);
+    let limits = dom_sanitizer::Limits::from_grant(&accept(&raw).unwrap());
+    let input = json!([{"text":"x".repeat(256)}]).to_string();
+    let snapshot = dom_sanitizer::sanitize(input.as_bytes(), origin(), 1, &[], limits).unwrap();
+    assert!(snapshot.incomplete);
+    assert!(serde_json::to_vec(&snapshot).unwrap().len() <= 256);
 }
