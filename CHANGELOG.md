@@ -5,6 +5,21 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+
+- Added the fail-closed read-only W3C WebDriver BiDi transport adapter
+  (`WebDriverBidiReadOnly`) in `oags-browser-transport` with full read-only
+  conformance parity (`network.beforeRequestSent` interception, `bodySize: 0`
+  enforcement, popup blocking, child-iframe isolation, navigation-scoped
+  opaque `ref_id`s, and signed receipt chaining).
+- Added preload hardening, startup probe verification, `script.realmCreated`
+  worker-realm termination, and fatal-error request-failure draining for the
+  BiDi read-only transport.
+- Documented `webdriver_bidi_readonly` in `spec/wire-compatibility.md` with
+  zero breaking changes to `oags.browser.*.v1` wire schemas.
+
 ## [0.1.0]
 
 ### Added
@@ -26,5 +41,6 @@ Versions follow [Semantic Versioning](https://semver.org/).
   grant and approval deadlines after the operator acknowledges the intent.
 - Use curve25519-dalek 5.1.0 for the locked Ed25519 implementation.
 
-[Unreleased]: https://github.com/Mindpool-Labs/oags-browser-guard/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Mindpool-Labs/oags-browser-guard/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Mindpool-Labs/oags-browser-guard/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Mindpool-Labs/oags-browser-guard/releases/tag/v0.1.0
