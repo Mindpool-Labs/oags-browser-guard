@@ -57,3 +57,12 @@ Independent implementations MUST perform these checks.
   A v1 reader MUST reject unknown versions. A reader supporting both MUST
   preserve v1 verification and MUST NOT silently downgrade or reinterpret
   signed data.
+
+## WebDriver BiDi in v0.2.0
+
+The `webdriver_bidi_readonly` profile permits reads only. Until BiDi can
+pause requests for full body inspection, the adapter denies mutating tools
+and page writes without requesting approval. The signed `oags.browser.*.v1`
+schemas and signing domains are unchanged.
+The endpoint must report `bodySize: 0` for an empty request. The adapter
+denies missing or null sizes because they can also indicate unknown length.

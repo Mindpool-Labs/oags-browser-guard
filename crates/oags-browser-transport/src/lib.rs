@@ -2,8 +2,10 @@
 
 //! Engine-neutral browser transport adapters for `oags-browser-guard`.
 //!
-//! M1 implements the private inherited-pipe (`--remote-debugging-pipe`, FDs 3/4)
-//! Chromium CDP adapter with zero TCP debugging surface.
+//! [`cdp_pipe`] connects to Chromium over inherited file descriptors 3 and 4
+//! with `--remote-debugging-pipe`. It opens no TCP debugging port.
+//! [`webdriver_bidi`] provides read-only WebDriver BiDi sessions over a private
+//! framed connection supplied by the supervisor.
 
 pub use oags_browser_core::PROFILE_VERSION;
 
@@ -30,3 +32,5 @@ mod tests {
 pub mod cdp_pipe;
 pub mod transport;
 pub use transport::*;
+pub mod webdriver_bidi;
+pub use webdriver_bidi::WebDriverBidiReadOnly;

@@ -77,6 +77,13 @@ impl<'de, const BODY: bool> Deserialize<'de> for Strict<BODY> {
 pub fn parse(input: &str) -> Result<Value> {
     Ok(serde_json::from_str::<Strict<false>>(input)?.0)
 }
+/// For unsigned transport frames only. Allows fractional timings and rejects duplicate keys.
+/// MUST NEVER be used on signed `oags.browser.*.v1` records. Use [`parse`] for those.
+#[doc(hidden)]
+pub fn parse_transport_frame(input: &str) -> Result<Value> {
+    Ok(serde_json::from_str::<Strict<true>>(input)?.0)
+}
+
 pub(crate) fn parse_body_json(input: &str) -> Result<Value> {
     let parsed = serde_json::from_str::<Strict<true>>(input)?.0;
     // The visitor sees rounded floats. Revisit the validated tokens, skipping
