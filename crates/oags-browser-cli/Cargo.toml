@@ -22,8 +22,8 @@ getrandom = "0.3"
 sha2 = "0.10"
 url = "2"
 httparse = "1"
-oags-browser-core = { version = "0.2.0", path = "../oags-browser-core" }
-oags-browser-transport = { version = "0.2.0", path = "../oags-browser-transport" }
+oags-browser-core = { version = "0.3.0", path = "../oags-browser-core" }
+oags-browser-transport = { version = "0.3.0", path = "../oags-browser-transport" }
 
 [lints]
 workspace = true

@@ -5,6 +5,15 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- Added closed `BrowserGuardReasonCode`, `AllowedAlternativeCode`, and
+  `BrowserGuardInterceptV1` wire types in `oags-browser-core` with pair-coherence
+  validation so governed runtimes can surface deterministic browser intercept
+  codes without raw DOM or URL leakage.
+
 ## [0.2.0]
 
 ### Added

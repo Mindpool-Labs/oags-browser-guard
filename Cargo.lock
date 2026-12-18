@@ -560,7 +560,7 @@ dependencies = [
 
 [[package]]
 name = "oags-browser-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "ed25519-dalek",
@@ -578,7 +578,7 @@ dependencies = [
 
 [[package]]
 name = "oags-browser-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "oags-browser-transport"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ed25519-dalek",
  "nix",
