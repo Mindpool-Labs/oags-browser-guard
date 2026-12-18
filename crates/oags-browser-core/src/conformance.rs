@@ -1137,3 +1137,68 @@ fn snapshot_budget_from_verified_grant() {
     assert!(snapshot.incomplete);
     assert!(serde_json::to_vec(&snapshot).unwrap().len() <= 256);
 }
+
+#[test]
+fn intercept_wire_is_closed() {
+    let event = BrowserGuardInterceptV1::from(CoreError::BudgetExceeded);
+    let expected =
+        r#"{"allowed_alternative_code":"abort_action","guard_reason_code":"budget_exhausted"}"#;
+    assert_eq!(canonical(&json!(event)).unwrap(), expected.as_bytes());
+    assert_eq!(BrowserGuardInterceptV1::parse(expected), Ok(event));
+    for bad in [
+        r#"{"guard_reason_code":"budget_exhausted","allowed_alternative_code":"abort_action","dom":"<script>"}"#,
+        r#"{"guard_reason_code":"https://example.org","allowed_alternative_code":"abort_action"}"#,
+        r#"{"guard_reason_code":"budget_exhausted","allowed_alternative_code":"<button>"}"#,
+        r#"{"guard_reason_code":"budget_exhausted","allowed_alternative_code":"none","allowed_alternative_code":"abort_action"}"#,
+        r#"["budget_exhausted","abort_action"]"#,
+    ] {
+        assert!(
+            serde_json::from_str::<BrowserGuardInterceptV1>(bad).is_err(),
+            "{bad}"
+        );
+        assert_eq!(
+            BrowserGuardInterceptV1::parse(bad),
+            Err(CoreError::InputAmbiguous)
+        );
+    }
+}
+
+#[test]
+fn intercept_excludes_request_content() {
+    let (h, o) = (headers(), origin());
+    let mut r = request(&h, &o);
+    r.url = "https://example.org/save?token=private";
+    r.body = BodyState::Bytes(br#"{"text":"<button>private</button>"}"#);
+    let mut g = gate();
+    for (form, reason) in [
+        (false, "mutation_requires_approval"),
+        (true, "form_submit_requires_approval"),
+    ] {
+        r.is_form_submit = form;
+        let result = g.inspect(&r, 10000);
+        assert_eq!(
+            json!(BrowserGuardInterceptV1::from_inspection(&result, &r)),
+            json!({
+                "guard_reason_code":reason,"allowed_alternative_code":"request_operator_approval"
+            })
+        );
+    }
+    r.method = "TRACE";
+    assert_eq!(
+        json!(BrowserGuardInterceptV1::from_inspection(
+            &g.inspect(&r, 10000),
+            &r
+        )),
+        json!({
+            "guard_reason_code":"method_not_allowed","allowed_alternative_code":"abort_action"
+        })
+    );
+    r.method = "GET";
+    r.url = "https://example.org/dashboard";
+    r.is_form_submit = false;
+    r.body = BodyState::Bytes(b"");
+    assert_eq!(
+        BrowserGuardInterceptV1::from_inspection(&g.inspect(&r, 10000), &r),
+        None
+    );
+}

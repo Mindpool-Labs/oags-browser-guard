@@ -269,3 +269,29 @@ pub(crate) fn exact_keys(value: &Value, fields: &[&str]) -> Result<()> {
     }
     Ok(())
 }
+
+// A derived struct decoder also accepts positional arrays. Require a JSON
+// object even for callers that deserialize directly through Serde.
+impl<'de> Deserialize<'de> for crate::BrowserGuardInterceptV1 {
+    fn deserialize<D: de::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        let Strict(mut value) = Strict::<false>::deserialize(d)?;
+        exact_keys(&value, &["guard_reason_code", "allowed_alternative_code"])
+            .map_err(de::Error::custom)?;
+        let guard_reason_code: crate::BrowserGuardReasonCode =
+            serde_json::from_value(value["guard_reason_code"].take()).map_err(de::Error::custom)?;
+        let allowed_alternative_code: crate::AllowedAlternativeCode =
+            serde_json::from_value(value["allowed_alternative_code"].take())
+                .map_err(de::Error::custom)?;
+        let expected = Self::from(guard_reason_code);
+        if allowed_alternative_code != expected.allowed_alternative_code {
+            return Err(de::Error::custom(InputAmbiguous));
+        }
+        Ok(expected)
+    }
+}
+
+impl crate::BrowserGuardInterceptV1 {
+    pub fn parse(input: &str) -> Result<Self> {
+        Ok(serde_json::from_str(input)?)
+    }
+}

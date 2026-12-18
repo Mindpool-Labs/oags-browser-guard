@@ -80,3 +80,6 @@ pub mod method_gate;
 pub mod receipt;
 pub mod tools;
 pub mod url_guard;
+
+mod intercept;
+pub use intercept::{AllowedAlternativeCode, BrowserGuardInterceptV1, BrowserGuardReasonCode};

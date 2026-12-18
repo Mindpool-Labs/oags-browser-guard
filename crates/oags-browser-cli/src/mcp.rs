@@ -2,6 +2,7 @@ use crate::Result;
 use oags_browser_core::{
     tools::{DenyReason::InvalidRequest, ToolRequest},
     wire::parse,
+    BrowserGuardInterceptV1,
 };
 use oags_browser_transport::{BrowserTransport, Result as Decision};
 use serde_json::{json, Value};
@@ -90,9 +91,13 @@ async fn serve_io(
                                 Ok(v) => v.to_string(),
                                 Err(e) => json!({"reason_code":e}).to_string(),
                             };
-                            Ok(
-                                json!({"content":[{"type":"text","text":text}],"isError":answer.is_err()}),
-                            )
+                            let mut result = json!({"content":[{"type":"text","text":text}],"isError":answer.is_err()});
+                            if let Err(reason) = answer {
+                                result["_meta"] = json!({
+                                    "browser_guard_intercept": BrowserGuardInterceptV1::from(reason)
+                                });
+                            }
+                            Ok(result)
                         }
                         Err(_) => Err(-32602),
                     },
@@ -156,7 +161,15 @@ mod tests {
         let rows: Vec<_> = text.lines().map(|s| parse(s).unwrap()).collect();
         assert_eq!(rows[1]["result"]["tools"].as_array().unwrap().len(), 8);
         assert_eq!(rows[2]["result"]["isError"], false);
+        assert!(rows[2]["result"].get("_meta").is_none());
         for row in &rows[3..6] {
+            assert_eq!(
+                row["result"]["_meta"]["browser_guard_intercept"],
+                json!({
+                    "guard_reason_code":"read_only",
+                    "allowed_alternative_code":"read_only_snapshot"
+                })
+            );
             assert_eq!(
                 row["result"]["content"][0]["text"],
                 r#"{"reason_code":"READ_ONLY"}"#
